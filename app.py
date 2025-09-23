@@ -432,11 +432,15 @@ def extraerInfoCompras():
 
                 nombreEmisor = DATOS_Emision.find('DTE:Emisor',ns).get('NombreEmisor')
                 nombreEmisor = nombreEmisor.replace(",","")
-                nombreEmisor = nombreEmisor.replace("?","")
+                
+                #\ / : * ? " < > | 
+                nombreEmisor = re.sub(r'[<>:"/\\|?*]', '_', nombreEmisor)
+
 
                 nombreReceptor = DATOS_Emision.find('DTE:Receptor',ns).get('NombreReceptor')
                 nombreReceptor = nombreReceptor.replace(",","")
                 nombreReceptor = nombreReceptor.replace("?","")
+                nombreReceptor = re.sub(r'[<>:"/\\|?*]', '_', nombreReceptor)
 
                 afiliacionIVA = DATOS_Emision.find('DTE:Emisor',ns).get('AfiliacionIVA')
                 peqcont =""
@@ -823,6 +827,10 @@ def extraerInfoVentas():
                 nombreEmisor = nombreEmisor.replace(".","_")
                 nombreEmisor = nombreEmisor.replace("-","_")
                 nombreEmisor = nombreEmisor.replace("¿","")
+                #\ / : * ? " < > |
+                nombreEmisor = re.sub(r'[<>:"/\\|?*]', '_', nombreEmisor)
+
+                
 
                 Datosgen = DATOS_Emision.find('DTE:DatosGenerales',ns)
                 fecha = Datosgen.get('FechaHoraEmision')
@@ -837,11 +845,9 @@ def extraerInfoVentas():
                 nitReceptor = DATOS_Emision.find('DTE:Receptor',ns).get('IDReceptor')
                 NombreReceptor = DATOS_Emision.find('DTE:Receptor',ns).get('NombreReceptor')
 
-                if NombreReceptor.count(',') > 1:
-                    NombreReceptor = NombreReceptor.replace(","," ")
-                    NombreReceptor = re.sub(r'[<>:"/\\|?*]', '_', NombreReceptor)
-                else:
-                    NombreReceptor = NombreReceptor.replace(",","")
+                NombreReceptor = NombreReceptor.replace(","," ")
+                NombreReceptor = re.sub(r'[<>:"/\\|?*]', '_', NombreReceptor)
+
                     
                 noDTE  = DATOS_Certificacion.find('DTE:NumeroAutorizacion',ns).get('Numero')
                 serie = DATOS_Certificacion.find('DTE:NumeroAutorizacion',ns).get('Serie')
