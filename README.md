@@ -1,4 +1,81 @@
-# Módulo de Procesamiento de Facturas Electrónicas (FEL) para SICOFI
+# FEL a SICOFI
+
+## Versión 7.0
+
+La velocidad automática admite segundos manuales (0.1 a 3600, punto o coma decimal). Las importaciones sin incidencias abren directamente el primer proceso tras el aviso; los demás quedan en el panel. La agrupación usa únicamente el NIT normalizado y conserva el primer nombre encontrado para ese NIT, aunque los siguientes XML tengan nombres en otro orden. NIT/CUI distintos permanecen separados.
+
+Los resultados se guardan en la carpeta local del usuario `Documents/FEL-A-SICOFI`, independientemente del directorio del ejecutable. Abrir carpeta abre directamente el directorio padre real del archivo, sin argumentos de selección del Explorador que puedan terminar en OneDrive.
+
+Ventas XML selecciona una carpeta y recorre sus subcarpetas (incluyendo `.XML`). Al generar el reporte se abre el archivo y su ubicación. El panel Resultados muestra pestañas Compras/Ventas con los CSV y XLSX existentes, ordenados por fecha, y permite abrir cada archivo o su carpeta.
+
+Los XLSX conservan Unicode, incluidas tildes y ñ. Si una descripción ya contiene `?` o el carácter de reemplazo en el XML original, el reporte conserva ese contenido y avisa del archivo afectado. No se adivinan letras perdidas; hay que corregir o volver a obtener el documento de origen.
+
+Compras importa carpetas en segundo plano con progreso, cancelación y resumen antes de crear procesos. Incidencias permite consultar errores y duplicados durante 30 días. Los identificadores de facturas y las últimas cuentas por cliente/proveedor se conservan independientemente del historial de procesos.
+
+Las sugerencias requieren Enter o Procesar; el modo automático solo comienza al escribir. Olvidar sugerencia elimina la preferencia del proveedor para ese cliente.
+
+Cada exportación usa nombres únicos y publicación atómica por archivo. Si una exportación falla, conserva el proceso y vuelve a exportar del mismo modo para reintentar sus rutas registradas. Un conjunto de CSV no constituye una transacción del sistema de archivos: utiliza el conjunto únicamente después del mensaje de finalización.
+
+La migración guarda `fel_sicofi.db.pre-v7.bak`. Los documentos antiguos sin número DTE requieren reimportar el XML original. El UUID ya no se exporta como número de factura.
+
+Compilación de entrega: `bash compile.sh` desde Git Bash. El script limpia los artefactos temporales bloqueados, compila con PyInstaller, copia el ejecutable a `EJECUTABLES/EXE 7.0` y verifica su SHA-256.
+
+Aplicación de escritorio Windows para convertir documentos FEL a archivos compatibles con SICOFI. El flujo de compras permite revisar cuentas con teclado, pausar y continuar procesos, consultar los últimos 30 días y generar salidas parciales o definitivas.
+
+## Preparar el entorno
+
+Se recomienda Python 3.12. Desde PowerShell, en la carpeta del proyecto:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python app.py
+```
+
+Tkinter forma parte de la instalación oficial de Python para Windows y no se instala con `pip`.
+
+## Flujo recuperable de compras
+
+1. Selecciona **Compras XML** y elige una carpeta. La aplicación escaneará todos los XML de esa carpeta y sus subcarpetas.
+2. Si hay receptores distintos, la aplicación crea un proceso por receptor.
+3. Las facturas se agrupan por NIT emisor. La cuenta y el concepto confirmados para un proveedor se proponen en sus siguientes facturas; `Enter` permite confirmarlos inmediatamente.
+4. Para cambiar la cuenta solo empieza a escribir: el buscador está vacío, enfocado y no requiere borrar la cuenta propuesta. Las flechas navegan coincidencias y `Ctrl+←` vuelve al documento anterior.
+   Al regresar desde otra aplicación, el foco vuelve al buscador y su texto queda seleccionado para que la primera tecla lo reemplace.
+5. El modo automático solo se activa después de escribir y cuando queda una coincidencia única. La espera puede configurarse en 0.7, 1.2 o 2 segundos.
+6. `Esc` o **Guardar y salir** conserva el avance y genera un CSV parcial.
+7. Al revisar el último documento se muestra un resumen y se generan los CSV definitivos.
+
+El estado se guarda después de cada decisión en:
+
+```text
+%LOCALAPPDATA%\FEL-A-SICOFI\data\fel_sicofi.db
+```
+
+Los procesos pendientes y completados permanecen 30 días. La limpieza del historial no elimina los CSV o Excel exportados en `Documentos\FEL-A-SICOFI`.
+
+## Compilar para Windows
+
+Con el entorno activado se puede usar una de estas dos recetas equivalentes:
+
+```powershell
+pyinstaller --noconfirm --clean app.spec
+```
+
+o abrir auto-py-to-exe y cargar `config_auto_py_to_exe.json`. Ambas generan un único ejecutable sin consola y utilizan `icono.ico`. El resultado de PyInstaller queda en `dist\FEL-SICOFI.exe`.
+
+En Git Bash, `bash compile.sh` automatiza la limpieza de artefactos temporales, la compilación y la copia verificada a `EJECUTABLES\EXE 7.0\FEL-SICOFI.exe`.
+
+## Pruebas
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Las pruebas cubren lectura XML sin modificación del original, persistencia y reapertura, agrupación por receptor y compatibilidad del encabezado CSV de SICOFI.
+
+Las descripciones extensas de los artículos se ajustan en varias líneas dentro de la tabla de revisión; la tabla incorpora desplazamiento vertical cuando el contenido necesita más altura.
 
 ## Descripción General
 

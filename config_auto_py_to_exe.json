@@ -1,13 +1,15 @@
 {
  "version": "auto-py-to-exe-configuration_v1",
  "pyinstallerOptions": [
+  {"optionDest": "name", "value": "FEL-SICOFI"},
+  {"optionDest": "version_file", "value": "version_info.txt"},
   {
    "optionDest": "noconfirm",
    "value": true
   },
   {
    "optionDest": "filenames",
-   "value": "C:/Users/JonatanGonzalez/OneDrive - Facultad de Ingenier\u00eda de la Universidad de San Carlos de Guatemala/Escritorio/EDITOR DATOS FEL A SICOFI/DATA-FEL-SICOFI/app.py"
+   "value": "app.py"
   },
   {
    "optionDest": "onefile",
@@ -19,7 +21,7 @@
   },
   {
    "optionDest": "icon_file",
-   "value": "C:/Users/JonatanGonzalez/OneDrive - Facultad de Ingenier\u00eda de la Universidad de San Carlos de Guatemala/Escritorio/EDITOR DATOS FEL A SICOFI/DATA-FEL-SICOFI/icono.ico"
+   "value": "icono.ico"
   },
   {
    "optionDest": "clean_build",
@@ -56,6 +58,7 @@
  ],
  "nonPyinstallerOptions": {
   "increaseRecursionLimit": true,
-  "manualArguments": ""
+  "manualArguments": "",
+  "outputDirectory": "EJECUTABLES/EXE 7.0"
  }
 }

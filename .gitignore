@@ -1,2 +1,11 @@
-__pycache__/
 .venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.db
+*.db-shm
+*.db-wal
+CARMEN
+xml ventas FOLDER
+xmls compras folder

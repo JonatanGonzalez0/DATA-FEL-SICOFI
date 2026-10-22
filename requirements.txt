@@ -10,3 +10,5 @@ six==1.16.0
 tzdata==2024.2
 xlrd==2.0.1
 XlsxWriter==3.2.0
+pyinstaller==6.11.1
+auto-py-to-exe==2.45.1
