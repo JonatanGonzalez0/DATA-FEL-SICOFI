@@ -9,3 +9,4 @@ dist/
 CARMEN
 xml ventas FOLDER
 xmls compras folder
+*.xml

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from fel_core import HEADERS, Repository, export_process, parse_purchase_xml
+from fel_core import HEADERS, Repository, _purchase_row, export_process, parse_purchase_xml
 
 
 SAMPLE = """<?xml version="1.0" encoding="utf-8"?>
@@ -14,7 +14,7 @@ SAMPLE = """<?xml version="1.0" encoding="utf-8"?>
 <DatosGenerales FechaHoraEmision="2026-10-20T10:00:00" Tipo="FACT"/>
 <Emisor NITEmisor="1234567" NombreEmisor="PROVEEDOR, S.A." AfiliacionIVA="GEN" CodigoEstablecimiento="1"/>
 <Receptor IDReceptor="120435330" NombreReceptor="KARLIS SOCIEDAD ANONIMA"/>
-<Items><Item BienOServicio="B"><Cantidad>2</Cantidad><Descripcion>Papel</Descripcion><PrecioUnitario>10</PrecioUnitario><Total>22.40</Total><Impuestos><Impuesto><MontoImpuesto>2.40</MontoImpuesto></Impuesto></Impuestos></Item></Items>
+<Items><Item BienOServicio="B"><Cantidad>2</Cantidad><Descripcion>Papel</Descripcion><PrecioUnitario>10</PrecioUnitario><Total>22.40</Total><Impuestos><Impuesto><NombreCorto>IVA</NombreCorto><MontoImpuesto>2.40</MontoImpuesto></Impuesto></Impuestos></Item></Items>
 </DatosEmision><Certificacion><NumeroAutorizacion Serie="ABC" Numero="99">UUID-1</NumeroAutorizacion></Certificacion></DTE></SAT></GTDocumento>"""
 
 
@@ -26,9 +26,9 @@ class FelCoreTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def snapshot(self):
+    def snapshot(self, contents=SAMPLE):
         xml = self.base / "factura.xml"
-        xml.write_text(SAMPLE, encoding="utf-8")
+        xml.write_text(contents, encoding="utf-8")
         return parse_purchase_xml(xml)
 
     def test_parser_does_not_modify_source(self):
@@ -66,8 +66,41 @@ class FelCoreTests(unittest.TestCase):
         self.assertEqual(list(rows[0]), HEADERS)
         self.assertEqual(rows[0]["ctagasto"], "52000000")
         self.assertEqual(rows[0]["concepto"], "2")
+        self.assertEqual(float(rows[0]["comp_af"]), 22.4)
         self.assertTrue(rejected.exists())
         repo.close()
+
+    def test_purchase_idp_distribution(self):
+        idp = "<Impuesto><NombreCorto>PETROLEO</NombreCorto><MontoImpuesto>4.60</MontoImpuesto></Impuesto>"
+        fuel = SAMPLE.replace("<Impuestos>", f"<Impuestos>{idp}").replace("Papel", "REGULAR")
+        for iva, petroleum, expected in (
+            ("2.40", "4.60", (40.2, 0, 4.6)),
+            ("0", "4.60", (22.4, 17.8, 4.6)),
+            ("2.40", "0", (44.8, 0, 0)),
+            ("0", "0", (22.4, 22.4, 0)),
+        ):
+            with self.subTest(iva=iva, idp=petroleum):
+                fuel_item = fuel.split("<Items>")[1].split("</Items>")[0]
+                fuel_item = fuel_item.replace(">2.40<", f">{iva}<").replace(">4.60<", f">{petroleum}<")
+                mixed = SAMPLE.replace("Papel", "PAPA SUPER").replace("</Items>", f"{fuel_item}</Items>")
+                snapshot = self.snapshot(mixed)
+                self.assertEqual(snapshot["items"][1]["idp"], float(petroleum))
+                self.assertEqual(snapshot["items"][1]["tax"], float(iva))
+                with patch("fel_core.EXPORT_PURCHASE_IDP", True):
+                    row = _purchase_row({"snapshot": snapshot})
+                amounts = (row["comp_af"], row["comp_naf"], row["otros"])
+                self.assertEqual(amounts, expected)
+                self.assertAlmostEqual(sum(amounts), snapshot["grand_total"])
+
+    def test_idp_export_waits_for_validation_and_supports_legacy_snapshots(self):
+        snapshot = self.snapshot()
+        snapshot["items"][0]["idp"] = 4.6
+        row = _purchase_row({"snapshot": snapshot})
+        self.assertEqual((row["comp_af"], row["otros"]), (22.4, 0))
+        del snapshot["items"][0]["idp"]
+        with patch("fel_core.EXPORT_PURCHASE_IDP", True):
+            row = _purchase_row({"snapshot": snapshot})
+        self.assertEqual((row["comp_af"], row["otros"]), (22.4, 0))
 
     def test_groups_same_receiver_id_despite_name_variants(self):
         first = self.snapshot()

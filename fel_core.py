@@ -18,6 +18,8 @@ from typing import Iterable
 
 APP_NAME = "FEL-A-SICOFI"
 NS = {"DTE": "http://www.sat.gob.gt/dte/fel/0.2.0"}
+# Activar tras verificar el campo "Otros" en el importador de compras de SICOFI.
+EXPORT_PURCHASE_IDP = False
 HEADERS = [
     "nit", "razon", "peqcont", "retenerisr", "serie", "numero", "fecha",
     "periodo", "serv_af", "serv_naf", "serv_afe", "serv_nafe", "comp_af",
@@ -81,9 +83,11 @@ def parse_purchase_xml(path: str | Path) -> dict:
     items_node = _required(emission, "DTE:Items", "Items")
     items = []
     for position, item in enumerate(items_node, 1):
-        taxes = item.find("DTE:Impuestos", NS)
-        tax = taxes.find("DTE:Impuesto", NS) if taxes is not None else None
-        amount_tax = float(tax.findtext("DTE:MontoImpuesto", "0", NS) or 0) if tax is not None else 0.0
+        amounts = {"IVA": 0.0, "PETROLEO": 0.0}
+        for tax in item.findall("DTE:Impuestos/DTE:Impuesto", NS):
+            name = tax.findtext("DTE:NombreCorto", "", NS).strip().upper()
+            if name in amounts:
+                amounts[name] += float(tax.findtext("DTE:MontoImpuesto", "0", NS) or 0)
         items.append({
             "position": position,
             "kind": item.get("BienOServicio", ""),
@@ -91,7 +95,8 @@ def parse_purchase_xml(path: str | Path) -> dict:
             "description": " ".join((item.findtext("DTE:Descripcion", "", NS) or "").split()),
             "unit_price": round(float(item.findtext("DTE:PrecioUnitario", "0", NS) or 0), 2),
             "total": round(float(item.findtext("DTE:Total", "0", NS) or 0), 2),
-            "tax": round(amount_tax, 2),
+            "tax": amounts["IVA"],
+            "idp": round(amounts["PETROLEO"], 2),
         })
     if not items:
         raise ValueError("El documento no contiene items")
@@ -313,12 +318,15 @@ def _purchase_row(document: dict) -> dict:
     snap = document["snapshot"]
     if not snap.get('number'):
         raise ValueError('Falta el numero DTE. Vuelva a importar el XML original para recuperar este documento antiguo.')
-    serv_af = serv_naf = comp_af = comp_naf = 0.0
+    serv_af = serv_naf = comp_af = comp_naf = others = 0.0
     for item in snap["items"]:
         affected = item["tax"] > 0
         if item["kind"] == "B":
-            comp_af += item["total"] if affected else 0
-            comp_naf += 0 if affected else item["total"]
+            idp = max(0.0, item.get("idp", 0.0)) if EXPORT_PURCHASE_IDP else 0.0
+            goods_amount = item["total"] - idp
+            others += idp
+            comp_af += goods_amount if affected else 0
+            comp_naf += 0 if affected else goods_amount
         elif item["kind"] == "S":
             serv_af += item["total"] if affected else 0
             serv_naf += 0 if affected else item["total"]
@@ -328,7 +336,7 @@ def _purchase_row(document: dict) -> dict:
         "fecha": snap["date"], "periodo": snap["period"], "serv_af": round(serv_af, 2),
         "serv_naf": round(serv_naf, 2), "serv_afe": 0, "serv_nafe": 0,
         "comp_af": round(comp_af, 2), "comp_naf": round(comp_naf, 2), "comp_afe": 0,
-        "comp_nafe": 0, "otros": 0, "concepto": document.get("concept") or 1,
+        "comp_nafe": 0, "otros": round(others, 2), "concepto": document.get("concept") or 1,
         "descrip": " | ".join(x["description"] for x in snap["items"]),
         "tipodoc": snap["document_type"], "centro": "",
         "ctagasto": (document.get("account") or "").split("-", 1)[0], "sucursal": snap["branch"],
